@@ -50,7 +50,10 @@ button{cursor:pointer}
 .who output{text-align:center;font-size:22px;font-weight:900}
 #sum{font-weight:700;margin:0 0 10px;word-break:keep-all}
 #go{width:100%;border:0;min-height:62px;border-radius:16px;background:var(--go);color:var(--goink);font-size:22px;font-weight:900}
-#go:disabled{opacity:.35;cursor:default}
+#go:disabled,#four:disabled{opacity:.35;cursor:default}
+#four{width:100%;min-height:50px;margin-top:8px;border:2px solid var(--line);border-radius:16px;background:none;font-weight:700}
+#done{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--go);color:var(--goink);font-weight:900}
+#setup li{padding:4px 0}.fine{font-size:15px;margin-top:10px!important}
 #msg{font-weight:700;margin:10px 0 0}#msg:empty{display:none}
 .next{margin-top:24px}
 .next ol{padding-left:1.3em;margin:0 0 14px}.next li{padding:3px 0}
@@ -105,9 +108,25 @@ button{cursor:pointer}
   </section>
   <section>
     <p id="sum"></p>
-    <button id="go" type="button">네 구간 모두 조회</button>
+    <button id="go" type="button">매진 빼고 보기</button>
+    <button id="four" type="button">네 구간 화면 그대로 보기</button>
     <p id="msg" role="status"></p>
   </section>
+</div>
+
+<div class="next" id="setup" hidden>
+  <h2>「매진 빼고 보기」는 처음 한 번 설치가 필요합니다</h2>
+  <p>코레일 화면에서 매진을 빼려면 브라우저에 작은 확장 기능이 있어야 합니다. 아이폰은 아래 순서대로 하세요.</p>
+  <ol>
+    <li>무료 앱 <a href="https://apps.apple.com/kr/app/userscripts/id1463298887">Userscripts</a>를 설치하고 한 번 엽니다.</li>
+    <li>아이폰 <b>설정 → 앱 → Safari → 확장 프로그램 → Userscripts</b>에서 <b>확장 프로그램 허용</b>을 켭니다.</li>
+    <li id="reopen">이 페이지를 <b>Safari</b>에서 엽니다. 홈 화면 아이콘으로 연 화면에서는 작동하지 않습니다.</li>
+    <li>Safari에서 <a href="train-finder.user.js" target="_blank" rel="noopener">스크립트 파일</a>을 엽니다. 주소창 옆 메뉴 버튼에서 <b>Userscripts</b>를 누르고 설치합니다.</li>
+    <li><a href="https://www.korail.com/ticket/main" target="_blank" rel="noopener">코레일 홈페이지</a>를 열고, 같은 메뉴에서 <b>Userscripts</b>를 눌러 <b>이 웹사이트에서 항상 허용</b>을 고릅니다.</li>
+    <li>홈 화면 아이콘을 지우고, Safari의 공유 버튼에서 <b>홈 화면에 추가</b>를 다시 누릅니다. 이때 <b>웹 앱으로 열기</b>를 끕니다.</li>
+  </ol>
+  <button id="done" type="button">설치했습니다. 매진 빼고 보기</button>
+  <p class="fine">눌렀을 때 코레일 화면만 나오면 5번 허용이 빠졌는지 확인하세요. 컴퓨터의 Chrome에서는 Tampermonkey를 설치하고 확장 프로그램 설정에서 사용자 스크립트를 허용한 뒤 같은 스크립트 파일을 열면 됩니다.</p>
 </div>
 </div>
 
@@ -223,9 +242,9 @@ function draw(){
   const left=Math.round((last-parse(iso(new Date())))/864e5);
   $('wait').innerHTML=can
     ?`${say(S.date)}에 출발하는 열차는 <b>${left?'':'오늘('}${say(iso(last))}${left?'':')'}까지</b> 신청하세요.${left?` ${left}일 남았습니다.`:''}`
-    :`${say(S.date)}에 출발하는 열차는 <b>신청 기한이 지났습니다.</b> 취소표가 나왔는지는 「네 구간 모두 조회」로 직접 확인하세요.`;
+    :`${say(S.date)}에 출발하는 열차는 <b>신청 기한이 지났습니다.</b> 취소표가 나왔는지는 「매진 빼고 보기」로 직접 확인하세요.`;
   $('sum').textContent=`${DIRS[S.dir][0]}, ${say(S.date)}, ${range}, ${who(S)||'0명'}`;
-  $('msg').textContent=problem();$('go').disabled=!!problem();
+  $('msg').textContent=problem();$('go').disabled=$('four').disabled=!!problem();
 }
 const set=o=>{Object.assign(S,o);save();draw()};
 
@@ -238,7 +257,7 @@ $('people').innerHTML=WHO.map(([k,t,s])=>`<div class="who"><div><b>${t}</b><smal
 $('dirs').onclick=e=>{const b=e.target.closest('[data-k]');if(b)set({dir:b.dataset.k})};
 $('saved').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.x)set({saved:S.saved.filter((_,i)=>i!== +b.dataset.x)});
-  else{set(S.saved[b.dataset.i]);search()}};
+  else{set(S.saved[b.dataset.i]);ready()?only():search()}};
 $('days').onclick=e=>{const b=e.target.closest('[data-d]');if(b)set({date:b.dataset.d})};
 $('date').onchange=e=>{if(e.target.value)set({date:e.target.value});else draw()};
 $('times').onclick=e=>{const b=e.target.closest('[data-a]');if(b)set({h1:+b.dataset.a,h2:+b.dataset.b})};
@@ -260,7 +279,20 @@ function search(){
   draw();if(problem())return;
   const c=pick(S);set({saved:addTo(S.saved,c)});show(c);$('res').scrollIntoView({block:'start'});
 }
-$('go').onclick=search;
+$('four').onclick=search;
+// 코레일 화면으로 가서 확장 기능(train-finder.user.js)이 매진을 뺀 한 목록을 그린다.
+// 확장 기능은 홈 화면에 설치한 웹 앱에서는 돌지 않는다.
+const READY='train-finder-ready';
+const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const ready=()=>{try{return !standalone&&localStorage.getItem(READY)==='1'}catch{return false}};
+function only(){
+  draw();if(problem())return;
+  const c=pick(S),{dir,date,h1,h2,adult,senior}=c;set({saved:addTo(S.saved,c)});
+  location.href=link(c,routes(dir)[0])+'#train-finder='+encodeURIComponent(JSON.stringify({dir,date,h1,h2,adult,senior}));
+}
+$('go').onclick=()=>{if(ready())only();else{$('setup').hidden=false;$('setup').scrollIntoView({block:'start'})}};
+$('done').onclick=()=>{if(standalone){$('reopen').scrollIntoView({block:'center'});return}only()};
+if(location.hash==='#ready'){try{localStorage.setItem(READY,'1')}catch{}history.replaceState(null,'',location.pathname)}
 $('again').onclick=()=>{if(shown&&!over(shown))show(shown)};
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)$('panes').children[b.dataset.t].scrollIntoView({inline:'start',block:'nearest'})};
 $('panes').addEventListener('scroll',()=>{const p=$('panes'),x=p.getBoundingClientRect().left+17;

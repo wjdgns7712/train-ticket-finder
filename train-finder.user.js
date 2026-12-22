@@ -25,6 +25,10 @@ const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 if (!o || !['down', 'up'].includes(o.dir) || !/^\d{4}-\d\d-\d\d$/.test(o.date) || !int(o.h1, 0, 23) || !int(o.h2, o.h1 + 1, 24) ||
   !int(o.adult, 0, 9) || !int(o.senior, 0, 9) || !int(o.adult + o.senior, 1, 9)) return;
 
+// 휴대폰에서만 보이는 코레일+ 앱 열기. 앱은 역이나 날짜를 받지 않는다.
+const UA = navigator.userAgent;
+const APP = /Android/.test(UA) ? 'intent://navigate#Intent;scheme=korailtalk;package=com.korail.talk;end'
+  : /iPhone|iPad|iPod/.test(UA) || /Macintosh/.test(UA) && navigator.maxTouchPoints > 1 ? 'korailtalk://' : '';
 const HOME = 'https://wjdgns7712.github.io/train-ticket-finder/';
 const SEOUL = ['서울', '수서'], DAEGU = ['동대구', '서대구'];
 const [FROM, TO] = o.dir === 'down' ? [SEOUL, DAEGU] : [DAEGU, SEOUL];
@@ -59,7 +63,7 @@ function readRow(li, r) {
   const srt = /SRT/.test(kind || flat(flag));
   return { r, from: at[0][1], dep: at[0][2], to: at[1][1], arr: at[1][2], kind, no: no ? no[1] : '',
     took: flat(li.querySelector('.data_box .s_txt')).replace(/^소요시간:\s*/, ''), stopped: !!li.querySelector('h3.txt_bk_red'),
-    seats: cells.map((c, i) => ({ name: i ? '특실' : '일반실', st: seat(c, srt), price: flat(c.querySelector('.txt_price')) })) };
+    seats: cells.map((c, i) => ({ name: i ? '특실' : '일반실', st: seat(c, srt), price: flat(c.querySelector('.txt_price')), few: /매진\s*임박/.test(flat(c)) })) };
 }
 // 다 그려진 화면이면 내용을, 아니면 null 을 돌려준다.
 function read(doc, r) {
@@ -103,7 +107,7 @@ function tick() {
 }
 // 코레일은 한 번에 일부만 보여 준다. 고른 시간대가 아직 덜 나온 구간인지 본다.
 const lastDep = r => r.rows.length ? Math.max(...r.rows.map(x => mins(x.dep))) : -1;
-const short = r => r.state === 'ok' && r.more && lastDep(r) <= o.h2 * 60;
+const short = r => r.state === 'ok' && r.more && lastDep(r) < o.h2 * 60;
 function loadMore() {
   for (const r of routes.filter(short)) {
     const v = read(r.doc(), r);
@@ -123,10 +127,10 @@ h1{font-size:28px;font-weight:900;line-height:1.2;margin:0;letter-spacing:-.02em
 button,.bar a{font:inherit;font-weight:700;flex:1;min-height:48px;border:0;border-radius:12px;background:#1a120c;color:#fff;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;padding:4px 10px;text-align:center}
 .bar .sub{background:#fff;color:#1a120c}button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid #1a120c;outline-offset:2px}
 .sum{font-size:19px;font-weight:900;margin:0 0 8px}
-.t{background:#fff;color:#1a120c;border-radius:16px;padding:12px 14px;margin:0 0 10px}
-.time{font-size:23px;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}.way{font-weight:700}.info{font-size:14px;color:#5d4c40}
-.seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}
-.seats a{min-height:54px;border-radius:12px;padding:6px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;font-weight:700;line-height:1.25;text-align:center;background:#1a120c;color:#fff;border:2px solid #1a120c}
+.t{background:#fff;color:#1a120c;border-radius:16px;padding:11px 12px 11px 14px;margin:0 0 8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,150px);gap:10px;align-items:center}
+.time{font-size:clamp(19px,5.6vw,23px);white-space:nowrap;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}.way{font-weight:700}.info{font-size:14px;color:#5d4c40}
+.seats{display:grid;gap:6px}
+.seats a{min-height:50px;border-radius:12px;padding:6px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;font-weight:700;line-height:1.25;text-align:center;background:#1a120c;color:#fff;border:2px solid #1a120c}
 .seats a.w{background:#ffe0c2;color:#1a120c;border-color:#c65400}.seats a.q{background:#fff;color:#1a120c;border-color:#d9cabd}.seats small{font-size:14px;font-weight:500}
 .note{border-top:2px dashed rgba(28,15,4,.4);margin-top:18px;padding-top:12px;font-size:15px}.note li{margin:0 0 6px}.note ul{margin:0;padding-left:1.2em}.note a{color:inherit;font-weight:700}
 .empty{background:#fff;color:#1a120c;border-radius:16px;padding:18px 16px;margin:0 0 10px;font-weight:700}.wide{width:100%;margin:4px 0 0}`;
@@ -152,13 +156,13 @@ function card(t) {
   const seats = (sure.length ? sure : t.seats.filter(s => s.st)).map(s => {
     const [label, cls] = LABEL[s.st];
     const a = outside(link(t.r, t.dep.replace(':', '')), '', cls);
-    a.append(el('span', { textContent: `${s.name} ${label}` }), s.price ? el('small', { textContent: s.price }) : '');
+    a.append(el('span', { textContent: `${s.name} ${label}` }), s.price ? el('small', { textContent: s.price + (s.few ? ', 매진 임박' : '') }) : '');
     return a;
   });
   return el('article', { className: 't' },
-    el('div', { className: 'time', textContent: `${t.dep} → ${t.arr}` }),
-    el('div', { className: 'way', textContent: `${t.from} → ${t.to}` }),
-    el('div', { className: 'info', textContent: [`${t.kind} ${t.no}`.trim(), t.took].filter(Boolean).join(', ') }),
+    el('div', null, el('div', { className: 'time', textContent: `${t.dep} → ${t.arr}` }),
+      el('div', { className: 'way', textContent: `${t.from} → ${t.to}` }),
+      el('div', { className: 'info', textContent: [`${t.kind} ${t.no}`.trim(), t.took].filter(Boolean).join(', ') })),
     el('div', { className: 'seats' }, ...seats));
 }
 function draw() {
@@ -171,7 +175,8 @@ function draw() {
   again.onclick = () => { const u = link(routes[0], start) + mark[0]; if (location.href === u) location.reload(); else { history.replaceState(null, '', u); location.reload(); } };
   const kids = [el('h1', { textContent: `${o.dir === 'down' ? '서울 → 대구' : '대구 → 서울'}` }),
     el('p', { className: 'cond', textContent: `${day}, ${o.h1}시~${o.h2}시, ${people}` }),
-    el('div', { className: 'bar' }, again, el('a', { href: HOME + '#ready', textContent: '조건 바꾸기', className: 'sub' }))];
+    el('div', { className: 'bar' }, again, el('a', { href: HOME + '#ready', textContent: '조건 바꾸기', className: 'sub' }),
+      APP ? el('a', { href: APP, textContent: '앱 열기', className: 'sub' }) : '')];
   kids.push(el('p', { className: 'sum', textContent: loading
     ? `네 구간 중 ${4 - loading}곳을 확인했습니다. 10초 넘게 걸릴 수 있습니다.`
     : `예매 가능 ${open}편, 예약대기 ${wait}편` }));
