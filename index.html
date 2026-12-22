@@ -105,8 +105,13 @@ button{cursor:pointer}
 
 <div class="next">
   <h2>매진이면 예약대기</h2>
-  <p>조회 화면에 <b>예약대기</b>라고 적힌 칸이 있으면 눌러서 신청하세요. 취소표가 나오면 코레일이 자리를 배정하고 카카오 알림톡이나 문자로 알려 줍니다.</p>
-  <p>신청은 출발 이틀 전까지, 결제는 배정된 날 오후 6시까지입니다. 2026년 추석 예매 보도 기준이니 신청 화면의 안내를 함께 확인하세요.</p>
+  <p id="wait"></p>
+  <div id="waitHow"><ol>
+    <li><b>예약대기</b>라고 적힌 칸을 누르고, 아래에 나오는 <b>예약대기신청</b>을 누릅니다. 로그인이 필요하고, 매진이라고만 적힌 열차는 신청할 수 없습니다.</li>
+    <li>알림을 받을 휴대폰 번호를 확인하고 <b>대기신청</b>을 누릅니다.</li>
+    <li>자리가 배정되면 그날 오전에 카카오톡이나 문자가 옵니다. 그날 밤 12시(명절에는 오후 6시)까지 코레일+의 <b>예약 승차권 조회·취소</b>에서 결제하세요. 결제하지 않으면 취소됩니다.</li>
+  </ol>
+  <p>출발 하루 전 오전까지 자리가 나지 않으면 신청은 자동으로 취소됩니다. 2명 이상이면 떨어진 자리가 배정될 수 있습니다.</p></div>
 </div>
 
 <div class="next">
@@ -183,6 +188,12 @@ function draw(){
   for(const[k]of WHO){$('n-'+k).textContent=S[k];$('m-'+k).disabled=!S[k];$('p-'+k).disabled=total()>=MAX}
   const range=`${hour(S.h1)}~${hour(S.h2)}`;
   $('range').textContent=range;
+  const last=parse(S.date);last.setDate(last.getDate()-2);
+  const can=iso(last)>=iso(new Date());
+  $('waitHow').hidden=!can;
+  $('wait').textContent=can
+    ?`${say(S.date)} 열차는 ${say(iso(last))}까지 신청할 수 있습니다.`
+    :`${say(S.date)} 열차는 신청할 수 없습니다. 예약대기는 출발 2일 전까지만 됩니다. 취소표가 나왔는지는 「코레일에서 표 보기」로 직접 확인하세요.`;
   $('sum').textContent=`${S.from} → ${S.to}, ${say(S.date)}, ${range}, ${who(S)||'0명'}`;
   const p=problem(),go=$('go');
   $('msg').textContent=p;
