@@ -62,7 +62,8 @@ function readRow(li, r) {
   const cells = [...li.querySelectorAll('.price_box')].slice(0, 2);
   const srt = /SRT/.test(kind || flat(flag));
   return { r, from: at[0][1], dep: at[0][2], to: at[1][1], arr: at[1][2], kind, no: no ? no[1] : '',
-    took: flat(li.querySelector('.data_box .s_txt')).replace(/^소요시간:\s*/, ''), stopped: !!li.querySelector('h3.txt_bk_red'),
+    took: flat(li.querySelector('.data_box .s_txt')).replace(/^소요시간:\s*/, ''), stopped: !!li.querySelector('h3.txt_bk_red'), srt,
+    lack: !srt && cells.some(c => c.classList.contains('lack_seat') && c.querySelector('a')),
     seats: cells.map((c, i) => ({ name: i ? '특실' : '일반실', st: seat(c, srt), price: flat(c.querySelector('.txt_price')), few: /매진\s*임박/.test(flat(c)) })) };
 }
 // 다 그려진 화면이면 내용을, 아니면 null 을 돌려준다.
@@ -87,24 +88,29 @@ function read(doc, r) {
 }
 
 // ---- 네 구간
-const routes = TO.flatMap(to => FROM.map(from => ({ from, to, state: 'load', rows: [], since: Date.now() })));
-const LIMIT = 45000;
+// 시계가 아니라 실제로 확인한 횟수를 센다. 다른 앱에 다녀와도 실패로 치지 않기 위해서다.
+const LIMIT = 90;
+const routes = TO.flatMap(to => FROM.map(from => ({ from, to, state: 'load', rows: [], left: LIMIT })));
+let timer = 0;
 function tick() {
   let change = false;
   for (const r of routes) {
-    if (r.state !== 'load') continue;
+    if (r.state !== 'load' && r.state !== 'late') continue;
     let v = null;
     try { v = read(r.doc(), r); } catch { /* 화면이 아직 바뀌는 중 */ }
     if (v && v.sig === r.sig && v.sig !== r.before) {
       change = true;
       if (v.pop || v.empty && r.rows.length) { r.state = 'fail'; r.note = v.pop; }
-      else { r.state = v.transfer ? 'transfer' : 'ok'; r.rows = v.rows; r.bad = v.bad; r.more = !!v.more; }
-    } else if (Date.now() - r.since > LIMIT) { r.state = 'fail'; change = true; }
+      else if (v.transfer && r.rows.length) { r.state = 'ok'; r.more = false; r.end = true; }
+      else { r.state = v.transfer ? 'transfer' : v.empty ? 'none' : 'ok'; r.rows = v.rows; r.bad = v.bad; r.more = !!v.more; }
+    } else if (r.state === 'load' && --r.left < 0) { r.state = 'late'; change = true; }
     r.sig = v ? v.sig : '';
   }
   if (change) draw();
-  if (routes.some(r => r.state === 'load')) setTimeout(tick, 500);
+  // 늦어지는 구간은 화면만 천천히 더 본다. 코레일에 다시 요청하지 않는다.
+  if (routes.some(r => r.state === 'load')) wake(500); else if (routes.some(r => r.state === 'late')) wake(2000);
 }
+function wake(ms) { clearTimeout(timer); timer = setTimeout(tick, ms); }
 // 코레일은 한 번에 일부만 보여 준다. 고른 시간대가 아직 덜 나온 구간인지 본다.
 const lastDep = r => r.rows.length ? Math.max(...r.rows.map(x => mins(x.dep))) : -1;
 const short = r => r.state === 'ok' && r.more && lastDep(r) < o.h2 * 60;
@@ -112,10 +118,10 @@ function loadMore() {
   for (const r of routes.filter(short)) {
     const v = read(r.doc(), r);
     if (!v || !v.more) continue;
-    r.before = v.sig; r.sig = ''; r.state = 'load'; r.since = Date.now();
+    r.before = v.sig; r.sig = ''; r.state = 'load'; r.left = LIMIT;
     v.more.click();
   }
-  draw(); setTimeout(tick, 500);
+  draw(); wake(500);
 }
 
 // ---- 화면
@@ -126,7 +132,7 @@ h1{font-size:28px;font-weight:900;line-height:1.2;margin:0;letter-spacing:-.02em
 .cond{margin:2px 0 12px}.bar{display:flex;gap:8px;margin:0 0 14px}
 button,.bar a{font:inherit;font-weight:700;flex:1;min-height:48px;border:0;border-radius:12px;background:#1a120c;color:#fff;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;padding:4px 10px;text-align:center}
 .bar .sub{background:#fff;color:#1a120c}button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid #1a120c;outline-offset:2px}
-.sum{font-size:19px;font-weight:900;margin:0 0 8px}
+.sum{font-size:19px;font-weight:900;margin:0 0 8px}.other{margin-top:20px}.part{margin:-4px 0 10px;font-size:15px}
 .t{background:#fff;color:#1a120c;border-radius:16px;padding:11px 12px 11px 14px;margin:0 0 8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,150px);gap:10px;align-items:center}
 .time{font-size:clamp(19px,5.6vw,23px);white-space:nowrap;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}.way{font-weight:700}.info{font-size:14px;color:#5d4c40}
 .seats{display:grid;gap:6px}
@@ -167,10 +173,14 @@ function card(t) {
 }
 function draw() {
   const loading = routes.filter(r => r.state === 'load').length;
-  const inTime = routes.flatMap(r => r.rows).filter(t => !t.stopped && mins(t.dep) >= o.h1 * 60 && mins(t.dep) <= o.h2 * 60);
-  const list = inTime.filter(t => t.seats.some(s => s.st)).sort((a, b) => mins(a.dep) - mins(b.dep) || mins(a.arr) - mins(b.arr));
-  const open = list.filter(t => t.seats.some(isOpen)).length, wait = list.filter(t => !t.seats.some(isOpen) && t.seats.some(isWait)).length;
-  const failed = routes.filter(r => r.state === 'fail'), cut = routes.filter(short), bad = routes.reduce((n, r) => n + (r.bad || 0), 0);
+  const every = routes.flatMap(r => r.rows).filter(t => !t.stopped).sort((a, b) => mins(a.dep) - mins(b.dep) || mins(a.arr) - mins(b.arr));
+  const within = t => mins(t.dep) >= o.h1 * 60 && mins(t.dep) <= o.h2 * 60, has = t => t.seats.some(s => s.st);
+  const inTime = every.filter(within), list = inTime.filter(has), gone = inTime.filter(t => !has(t));
+  // 동대구와 서대구에 모두 서는 열차는 두 구간에 나오므로 편수는 열차 번호로 센다.
+  const uniq = l => new Set(l.map(t => `${t.kind} ${t.no || t.from + t.dep}`)).size;
+  const open = uniq(list.filter(t => t.seats.some(isOpen))), wait = uniq(list.filter(t => t.seats.some(s => isOpen(s) || isWait(s)))) - open;
+  const unsure = uniq(list) - open - wait, sold = uniq(inTime) - uniq(list), lack = uniq(gone.filter(t => t.lack));
+  const failed = routes.filter(r => ['fail', 'none', 'late'].includes(r.state)), cut = routes.filter(short), bad = routes.reduce((n, r) => n + (r.bad || 0), 0);
   const again = el('button', { type: 'button', textContent: '다시 조회', disabled: !!loading });
   again.onclick = () => { const u = link(routes[0], start) + mark[0]; if (location.href === u) location.reload(); else { history.replaceState(null, '', u); location.reload(); } };
   const kids = [el('h1', { textContent: `${o.dir === 'down' ? '서울 → 대구' : '대구 → 서울'}` }),
@@ -179,20 +189,30 @@ function draw() {
       APP ? el('a', { href: APP, textContent: '앱 열기', className: 'sub' }) : '')];
   kids.push(el('p', { className: 'sum', textContent: loading
     ? `네 구간 중 ${4 - loading}곳을 확인했습니다. 10초 넘게 걸릴 수 있습니다.`
-    : `예매 가능 ${open}편, 예약대기 ${wait}편` }));
+    : failed.length === 4 && !list.length ? '네 구간 모두 열차를 확인하지 못했습니다.'
+    : `예매 가능 ${open}편, 예약대기 ${wait}편${unsure ? `, 확인 필요 ${unsure}편` : ''}` }));
+  if (!loading && (failed.length || cut.length) && !(failed.length === 4 && !list.length))
+    kids.push(el('p', { className: 'part', textContent: '일부만 확인한 결과입니다. 확인하지 못한 구간과 시간은 맨 아래에 있습니다.' }));
   kids.push(...list.map(card));
   if (!loading && !list.length && failed.length < 4) kids.push(el('p', { className: 'empty', textContent: inTime.length
-    ? `확인한 열차 ${inTime.length}편이 모두 매진입니다.` : '이 시간대에 확인된 직통 열차가 없습니다.' }));
+    ? `이 시간대에 확인한 열차 ${sold}편이 모두 ${lack ? '매진이거나 좌석이 부족합니다' : '매진입니다'}.` : '이 시간대에 확인된 직통 열차가 없습니다.' }));
   if (!loading && cut.length) {
     const b = el('button', { type: 'button', className: 'wide', textContent: '뒤 시간 열차 더 확인' });
     b.onclick = loadMore; kids.push(b);
   }
+  const other = !loading && !list.length ? every.filter(t => !within(t) && has(t)) : [];
+  if (other.length) kids.push(el('p', { className: 'sum other', textContent: '고른 시간대 밖에 있는 표' }), ...other.map(card));
   const notes = [];
   if (!loading) {
-    const sold = inTime.length - list.length;
-    if (sold) notes.push(el('li', { textContent: `매진된 ${sold}편은 뺐습니다.` }));
+    if (sold) notes.push(el('li', { textContent: `${lack ? '매진이거나 좌석이 부족한' : '매진된'} ${sold}편은 뺐습니다.` }));
+    if (lack) notes.push(el('li', { textContent: `좌석이 부족한 ${lack}편은 인원을 줄이면 자리가 있을 수 있습니다.` }));
+    const srt = uniq(gone.filter(t => t.srt));
+    if (srt) notes.push(el('li', { textContent: `뺀 열차 중 SRT ${srt}편의 예약대기는 코레일 화면에 나오지 않습니다. SR에서 확인하세요.` }));
+    for (const r of routes.filter(r => r.end)) notes.push(el('li', { textContent: `${r.from} → ${r.to}: 뒤 시간 직통 열차는 더 나오지 않았습니다.` }));
     for (const r of cut) { const t = lastDep(r); notes.push(el('li', { textContent: `${r.from} → ${r.to}: ${pad(Math.floor(t / 60))}:${pad(t % 60)} 출발까지만 확인했습니다.` })); }
-    for (const r of failed) notes.push(el('li', null, `${r.from} → ${r.to}: 코레일 화면을 읽지 못했습니다. ${r.note ? `안내: ${r.note} ` : ''}`, outside(link(r, start), '직접 보기')));
+    const WHY = { none: '코레일 화면에 열차가 없다고 나왔습니다. 오류일 때도 같은 문구가 나옵니다. ',
+      late: '아직 결과가 나오지 않았습니다. 코레일 대기 화면일 수 있습니다. 결과가 나오면 여기에 더합니다. ' };
+    for (const r of failed) notes.push(el('li', null, `${r.from} → ${r.to}: ${WHY[r.state] || `코레일 화면을 읽지 못했습니다. ${r.note ? `안내: ${r.note} ` : ''}`}`, outside(link(r, start), '직접 보기')));
     for (const r of routes.filter(r => r.state === 'transfer')) notes.push(el('li', null, `${r.from} → ${r.to}: 직통 열차가 없어 환승만 나옵니다. `, outside(link(r, start), '직접 보기')));
     if (bad) notes.push(el('li', { textContent: `읽지 못한 열차가 ${bad}편 있습니다. 코레일 화면에서 확인하세요.` }));
   }
@@ -212,7 +232,7 @@ function begin() {
     f.style.cssText = 'position:absolute;left:0;top:0;width:390px;height:700px;border:0;background:#fff';
     r.doc = () => f.contentDocument; frames.append(f);
   });
-  draw(); setTimeout(tick, 500);
+  draw(); wake(500);
 }
 if (document.body) begin(); else addEventListener('DOMContentLoaded', begin, { once: true });
 })();
