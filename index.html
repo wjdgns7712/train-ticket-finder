@@ -150,7 +150,7 @@ const SEOUL=['서울','수서'],DAEGU=['동대구','서대구'];
 const DIRS={down:['서울 → 대구',SEOUL,DAEGU],up:['대구 → 서울',DAEGU,SEOUL]};
 const routes=d=>DIRS[d][2].flatMap(to=>DIRS[d][1].map(from=>({from,to})));
 const TIMES=[['아침',6,10],['낮',10,14],['오후',14,18],['저녁',18,23]];
-const WHO=[['adult','어른','13세 이상'],['senior','경로','65세 이상'],['child','어린이','6~12세']];
+const WHO=[['adult','일반','만 13세 이상'],['senior','경로','만 65세 이상']];
 const MAX=9,KEY='train-finder-v1',W='일월화수목금토';
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -159,13 +159,13 @@ const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12
 const say=s=>{const d=parse(s);return `${d.getMonth()+1}월 ${d.getDate()}일 ${W[d.getDay()]}요일`};
 const hour=h=>`${h}시`;
 
-let S={dir:'down',date:iso(plus(1)),h1:10,h2:14,adult:0,senior:2,child:0,saved:[]};
+let S={dir:'down',date:iso(plus(1)),h1:10,h2:14,adult:0,senior:2,saved:[]};
 const people=o=>WHO.reduce((n,[k])=>n+o[k],0);
 const dirOf=o=>DIRS[o.dir]?o.dir:SEOUL.includes(o.from)&&DAEGU.includes(o.to)?'down':DAEGU.includes(o.from)&&SEOUL.includes(o.to)?'up':'';
 const valid=o=>o&&dirOf(o)&&/^\d{4}-\d\d-\d\d$/.test(o.date)&&
   ['h1','h2',...WHO.map(w=>w[0])].every(k=>Number.isInteger(o[k])&&o[k]>=0)&&o.h1<o.h2&&o.h2<=24&&people(o)>0&&people(o)<=MAX;
 const over=o=>{const n=new Date(),t=iso(n);return o.date<t||o.date===t&&o.h2<=n.getHours()};
-const pick=o=>{const{date,h1,h2,adult,senior,child}=o;return{dir:dirOf(o),date,h1,h2,adult,senior,child}};
+const pick=o=>{const{date,h1,h2,adult,senior}=o;return{dir:dirOf(o),date,h1,h2,adult,senior}};
 const same=(a,b)=>JSON.stringify(pick(a))===JSON.stringify(pick(b));
 const addTo=(l,c)=>[c,...l.filter(o=>!same(o,c))].slice(0,6);
 const clean=o=>{
@@ -186,7 +186,7 @@ function link(o,{from,to}){
   const now=new Date();
   const start=o.date===iso(now)&&o.h1<=now.getHours()?pad(now.getHours())+pad(now.getMinutes()):pad(o.h1)+'00';
   const q={searchType:'GENERAL',txtGoStart:from,txtGoEnd:to,txtGoAbrdDt:o.date.replaceAll('-',''),txtGoHour:start+'00',
-    txtPsgFlg_1:o.adult,txtPsgFlg_2:o.child,txtPsgFlg_3:o.senior,txtPsgFlg_4:0,txtPsgFlg_5:0,txtPsgFlg_8:0};
+    txtPsgFlg_1:o.adult,txtPsgFlg_2:0,txtPsgFlg_3:o.senior,txtPsgFlg_4:0,txtPsgFlg_5:0,txtPsgFlg_8:0};
   return 'https://www.korail.com/ticket/search/list?'+Object.entries(q).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 }
 const who=o=>WHO.filter(([k])=>o[k]).map(([k,t])=>`${t} ${o[k]}명`).join(', ');
@@ -256,7 +256,11 @@ $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)$('panes').child
 $('panes').addEventListener('scroll',()=>{const p=$('panes'),x=p.getBoundingClientRect().left+17;
   const i=[...p.children].findIndex(c=>c.getBoundingClientRect().right>x+40);
   [...$('tabs').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j))},{passive:true});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+// 켜 둔 채 날짜가 바뀌어도 오늘·내일·모레가 그날 기준이 되게 다시 그린다.
+let today=iso(new Date());
+const refresh=()=>{today=iso(new Date());if(S.date<today)S.date=iso(plus(1));draw()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+setInterval(()=>{if(iso(new Date())!==today)refresh()},20000);
 
 try{clean(JSON.parse(localStorage.getItem(KEY)))}catch{}
 draw();
