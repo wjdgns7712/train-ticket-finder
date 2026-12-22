@@ -122,11 +122,12 @@ button{cursor:pointer}
 
 <div class="next">
   <h2>매진이면 예약대기</h2>
+  <p>매진된 열차에 미리 신청해 두면, 취소표가 나올 때 코레일이 자리를 배정하고 알려 줍니다. 신청은 <b>출발 2일 전까지</b> 할 수 있습니다.</p>
   <p id="wait"></p>
   <div id="waitHow"><ol>
     <li><b>예매하기</b>로 코레일 화면을 크게 열고, <b>예약대기</b>라고 적힌 칸을 누른 뒤 아래에 나오는 <b>예약대기신청</b>을 누릅니다. 로그인이 필요하고, 매진이라고만 적힌 열차는 신청할 수 없습니다.</li>
     <li>알림을 받을 휴대폰 번호를 확인하고 <b>대기신청</b>을 누릅니다.</li>
-    <li>자리가 배정되면 그날 오전에 카카오톡이나 문자가 옵니다. 그날 밤 12시(명절에는 오후 6시)까지 코레일+의 <b>예약 승차권 조회·취소</b>에서 결제하세요. 결제하지 않으면 취소됩니다.</li>
+    <li>자리가 배정되면 그날 오전에 카카오톡이나 문자가 옵니다. <b>그날 오후 6시까지</b> 코레일+의 <b>예약 승차권 조회·취소</b>에서 결제하세요. 결제하지 않으면 취소됩니다.</li>
   </ol>
   <p>출발 하루 전 오전까지 자리가 나지 않으면 신청은 자동으로 취소됩니다. 2명 이상이면 떨어진 자리가 배정될 수 있습니다.</p></div>
 </div>
@@ -211,9 +212,10 @@ function draw(){
   const last=parse(S.date);last.setDate(last.getDate()-2);
   const can=iso(last)>=iso(new Date());
   $('waitHow').hidden=!can;
-  $('wait').textContent=can
-    ?`${say(S.date)} 열차는 ${say(iso(last))}까지 신청할 수 있습니다.`
-    :`${say(S.date)} 열차는 신청할 수 없습니다. 예약대기는 출발 2일 전까지만 됩니다. 취소표가 나왔는지는 「네 구간 모두 조회」로 직접 확인하세요.`;
+  const left=Math.round((last-parse(iso(new Date())))/864e5);
+  $('wait').innerHTML=can
+    ?`${say(S.date)}에 출발하는 열차는 <b>${left?'':'오늘('}${say(iso(last))}${left?'':')'}까지</b> 신청하세요.${left?` ${left}일 남았습니다.`:''}`
+    :`${say(S.date)}에 출발하는 열차는 <b>신청 기한이 지났습니다.</b> 취소표가 나왔는지는 「네 구간 모두 조회」로 직접 확인하세요.`;
   $('sum').textContent=`${DIRS[S.dir][0]}, ${say(S.date)}, ${range}, ${who(S)||'0명'}`;
   $('msg').textContent=problem();$('go').disabled=!!problem();
 }
