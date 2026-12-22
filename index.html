@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>기차표 찾기</title>
+<meta name="description" content="출발역, 도착역, 날짜, 시간대, 인원을 고르면 조건이 채워진 코레일 조회 화면을 엽니다.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ff8a1f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#3b1c05" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="기차표 찾기">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ff8a1f,#3b1c05);--on:light-dark(#1c0f04,#ffe9d6);
+--card:light-dark(#ffffff,#1c1511);--ink:light-dark(#1a120c,#fbf1e8);--soft:light-dark(#5d4c40,#cdb9a9);
+--line:light-dark(#d9cabd,#54443a);--pick:light-dark(#ffe0c2,#6b3408);--edge:light-dark(#c65400,#ff9a3d);
+--go:light-dark(#1a120c,#ff9a3d);--goink:light-dark(#ffffff,#1a120c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--on);font:500 17px/1.5 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+main{max-width:640px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom))}
+h1{font-size:clamp(32px,8vw,42px);font-weight:900;line-height:1.1;margin:0 0 14px;letter-spacing:-.03em}
+h2{font-size:18px;font-weight:900;margin:0 0 8px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:4px solid var(--edge);outline-offset:2px}
+.ticket{background:var(--card);color:var(--ink);border-radius:22px;padding:16px}
+.ticket section{padding:14px 0;border-top:2px dashed var(--line)}
+.ticket section:first-child{border:0;padding-top:0}.ticket section:last-child{padding-bottom:0}
+.route{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px;align-items:center}
+.ways h2+.chips+h2{margin-top:12px}
+#from button,#to button{min-height:56px;font-size:clamp(17px,4.9vw,22px);font-weight:900}
+#to{grid-template-columns:repeat(2,minmax(0,1fr))}
+#swap{height:100%;border:0;background:none;padding:0}
+#swap svg{width:36px;height:36px;display:block;margin:auto}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.chips button{min-height:50px;border:2px solid var(--line);border-radius:14px;background:none;font-weight:700;padding:4px;line-height:1.25;word-break:keep-all}
+.chips button[aria-pressed=true]{background:var(--pick);border-color:var(--edge)}
+.chips small{display:block;font-size:13px;font-weight:500;color:var(--soft)}
+[hidden]{display:none!important}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px}.row label,.row span{flex:none}
+.row input,.row select{flex:1;width:0;min-height:48px;border:2px solid var(--line);border-radius:14px;background:var(--card);padding:0 12px;font-weight:700;font-size:17px}
+.who{display:grid;grid-template-columns:minmax(0,1fr) 46px 48px 46px;align-items:center;padding:3px 0}
+.who small{font-size:14px;color:var(--soft);margin-left:6px}
+.who button{height:46px;border:2px solid var(--line);border-radius:50%;background:none;font-size:24px;font-weight:700;line-height:1;padding:0}
+.who button:disabled{opacity:.3;cursor:default}
+.who output{text-align:center;font-size:22px;font-weight:900}
+#sum{font-weight:700;margin:0 0 10px;word-break:keep-all}
+#go{display:flex;align-items:center;justify-content:center;min-height:62px;border-radius:16px;background:var(--go);color:var(--goink);font-size:22px;font-weight:900;text-decoration:none}
+#go[aria-disabled=true]{opacity:.35}
+#msg{font-weight:700;margin:10px 0 0}#msg:empty{display:none}
+.next{margin-top:24px}
+.next ol{padding-left:1.3em;margin:0 0 14px}.next li{padding:3px 0}
+.next p{margin:0 0 10px}
+.keep{display:grid;grid-template-columns:minmax(0,1fr) auto 48px;gap:8px;align-items:center;background:var(--card);color:var(--ink);border-radius:14px;padding:10px 8px 10px 14px;margin-bottom:8px;font-weight:700;line-height:1.3}
+.keep small{display:block;font-weight:500;font-size:14px;color:var(--soft)}
+.keep a{display:flex;align-items:center;min-height:48px;padding:0 16px;border-radius:12px;background:var(--go);color:var(--goink);text-decoration:none}
+.keep button{height:48px;border:0;background:none;font-size:15px;color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<h1>기차표 찾기</h1>
+<div class="ticket">
+  <section>
+    <div class="route">
+      <div class="ways">
+        <h2>출발</h2><div class="chips" id="from"></div>
+        <h2>도착</h2><div class="chips" id="to"></div>
+      </div>
+      <button id="swap" type="button" aria-label="출발역과 도착역 바꾸기"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 38V8l-8 8M29 6v30l8-8"/></svg></button>
+    </div>
+  </section>
+  <section>
+    <h2 id="dayTitle"></h2>
+    <div class="chips" id="days"></div>
+    <div class="row"><label for="date">다른 날</label><input type="date" id="date"></div>
+  </section>
+  <section>
+    <h2>출발 시간</h2>
+    <div class="chips" id="times"></div>
+    <div class="row"><select id="h1" aria-label="몇 시부터"></select><span>부터</span><select id="h2" aria-label="몇 시까지"></select><span>까지</span></div>
+  </section>
+  <section>
+    <h2>인원</h2>
+    <div id="people"></div>
+  </section>
+  <section>
+    <p id="sum"></p>
+    <a id="go" target="_blank" rel="noopener noreferrer">코레일에서 표 보기</a>
+    <p id="msg" role="status"></p>
+  </section>
+</div>
+
+<div class="next" id="savedBox" hidden>
+  <h2>조회했던 조건</h2>
+  <div id="saved"></div>
+</div>
+
+<div class="next">
+  <h2>매진이면 예약대기</h2>
+  <p>조회 화면에 <b>예약대기</b>라고 적힌 칸이 있으면 눌러서 신청하세요. 취소표가 나오면 코레일이 자리를 배정하고 카카오 알림톡이나 문자로 알려 줍니다.</p>
+  <p>신청은 출발 이틀 전까지, 결제는 배정된 날 오후 6시까지입니다. 2026년 추석 예매 보도 기준이니 신청 화면의 안내를 함께 확인하세요.</p>
+</div>
+
+<div class="next">
+  <h2>코레일 화면에서</h2>
+  <ol>
+    <li><b id="range"></b>에 출발하는 열차 중 <b>요금이 적힌 칸</b>을 고릅니다. 코레일은 시작 시각부터 뒤로 모두 보여 줍니다.</li>
+    <li><b>예매</b>를 누르고 로그인한 뒤 결제합니다.</li>
+    <li>결제한 승차권의 상세 화면에서 <b>전달하기</b>를 눌러 카카오톡이나 문자로 보냅니다.</li>
+  </ol>
+  <p>코레일이 만든 페이지가 아닙니다. 로그인이나 카드 정보를 받지 않습니다.</p>
+</div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const NORTH=['서울','수서'],SOUTH=['동대구','서대구'],ALL=[...NORTH,...SOUTH];
+const across=s=>NORTH.includes(s)?SOUTH:NORTH;
+const TIMES=[['아침',6,10],['낮',10,14],['오후',14,18],['저녁',18,23]];
+const WHO=[['adult','어른','13세 이상'],['senior','경로','65세 이상'],['child','어린이','6~12세']];
+const MAX=9,KEY='train-finder-v1',W='일월화수목금토';
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const plus=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return d};
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12)};
+const say=s=>{const d=parse(s);return `${d.getMonth()+1}월 ${d.getDate()}일 ${W[d.getDay()]}요일`};
+const hour=h=>`${h}시`;
+
+let S={from:'서울',to:'동대구',date:iso(plus(1)),h1:10,h2:14,adult:0,senior:2,child:0,saved:[]};
+const people=o=>WHO.reduce((n,[k])=>n+o[k],0);
+const name=s=>typeof s==='string'&&/^[가-힣A-Z()]{2,10}$/.test(s);
+const valid=o=>o&&name(o.from)&&name(o.to)&&o.from!==o.to&&/^\d{4}-\d\d-\d\d$/.test(o.date)&&
+  ['h1','h2',...WHO.map(w=>w[0])].every(k=>Number.isInteger(o[k])&&o[k]>=0)&&o.h1<o.h2&&o.h2<=24&&people(o)>0&&people(o)<=MAX;
+const over=o=>{const n=new Date(),t=iso(n);return o.date<t||o.date===t&&o.h2<=n.getHours()};
+const pick=({from,to,date,h1,h2,adult,senior,child})=>({from,to,date,h1,h2,adult,senior,child});
+const clean=o=>{
+  if(!o||typeof o!=='object')return;
+  if(valid({...o,date:'2000-01-01'})&&ALL.includes(o.from)&&across(o.from).includes(o.to))Object.assign(S,pick({...o,date:valid(o)&&!over(o)?o.date:S.date}));
+  if(Array.isArray(o.saved))S.saved=o.saved.filter(valid).map(pick);
+};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const total=()=>people(S);
+
+function problem(){
+  if(S.date<iso(new Date()))return '지난 날짜입니다. 날짜를 다시 골라 주세요.';
+  if(over(S))return '이미 지난 시간입니다. 시간을 다시 골라 주세요.';
+  if(!total())return '타는 사람 수를 골라 주세요.';
+  return '';
+}
+function link(o){
+  const now=new Date();
+  const start=o.date===iso(now)&&o.h1<=now.getHours()?pad(now.getHours())+pad(now.getMinutes()):pad(o.h1)+'00';
+  const q={searchType:'GENERAL',txtGoStart:o.from,txtGoEnd:o.to,txtGoAbrdDt:o.date.replaceAll('-',''),txtGoHour:start+'00',
+    txtPsgFlg_1:o.adult,txtPsgFlg_2:o.child,txtPsgFlg_3:o.senior,txtPsgFlg_4:0,txtPsgFlg_5:0,txtPsgFlg_8:0};
+  return 'https://www.korail.com/ticket/search/list?'+Object.entries(q).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
+}
+const who=o=>WHO.filter(([k])=>o[k]).map(([k,t])=>`${t} ${o[k]}명`).join(', ');
+const chip=(on,data,text,small)=>`<button type="button" aria-pressed="${on}" ${data}>${text}${small?`<small>${small}</small>`:''}</button>`;
+
+function draw(){
+  $('from').innerHTML=ALL.map(t=>chip(t===S.from,`data-s="${t}"`,t)).join('');
+  $('to').innerHTML=across(S.from).map(t=>chip(t===S.to,`data-s="${t}"`,t)).join('');
+  S.saved=S.saved.filter(o=>!over(o));
+  $('savedBox').hidden=!S.saved.length;
+  $('saved').innerHTML=S.saved.map((o,i)=>`<div class="keep"><div>${o.from} → ${o.to}<small>${say(o.date)}, ${hour(o.h1)}~${hour(o.h2)}, ${who(o)}</small></div><a href="${link(o).replaceAll('&','&amp;')}" target="_blank" rel="noopener noreferrer">다시 보기</a><button type="button" data-x="${i}">삭제</button></div>`).join('');
+  $('dayTitle').textContent=say(S.date);
+  const sat=(6-new Date().getDay()+7)%7;
+  const days=[['오늘',0],['내일',1],['모레',2]];
+  if(sat>2)days.push(['토요일',sat]);else days.push(['일주일 뒤',7]);
+  $('days').innerHTML=days.map(([t,n])=>{const d=plus(n),v=iso(d);return chip(v===S.date,`data-d="${v}"`,t,`${d.getMonth()+1}월 ${d.getDate()}일`)}).join('');
+  $('date').value=S.date;$('date').min=iso(plus(0));
+  $('times').innerHTML=TIMES.map(([t,a,b])=>chip(a===S.h1&&b===S.h2,`data-a="${a}" data-b="${b}"`,t,`${hour(a)}~${hour(b)}`)).join('');
+  $('h1').value=S.h1;$('h2').value=S.h2;
+  for(const[k]of WHO){$('n-'+k).textContent=S[k];$('m-'+k).disabled=!S[k];$('p-'+k).disabled=total()>=MAX}
+  const range=`${hour(S.h1)}~${hour(S.h2)}`;
+  $('range').textContent=range;
+  $('sum').textContent=`${S.from} → ${S.to}, ${say(S.date)}, ${range}, ${who(S)||'0명'}`;
+  const p=problem(),go=$('go');
+  $('msg').textContent=p;
+  if(p){go.removeAttribute('href');go.setAttribute('aria-disabled','true')}
+  else{go.href=link(S);go.removeAttribute('aria-disabled')}
+}
+const set=o=>{Object.assign(S,o);save();draw()};
+
+$('h1').innerHTML=Array.from({length:24},(_,h)=>`<option value="${h}">${hour(h)}</option>`).join('');
+$('h2').innerHTML=Array.from({length:24},(_,i)=>`<option value="${i+1}">${hour(i+1)}</option>`).join('');
+$('people').innerHTML=WHO.map(([k,t,s])=>`<div class="who"><div><b>${t}</b><small>${s}</small></div>
+<button type="button" id="m-${k}" data-k="${k}" data-n="-1" aria-label="${t} 한 명 빼기">−</button><output id="n-${k}"></output>
+<button type="button" id="p-${k}" data-k="${k}" data-n="1" aria-label="${t} 한 명 더하기">+</button></div>`).join('');
+
+$('from').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const from=b.dataset.s,l=across(from);
+  set({from,to:l.includes(S.to)?S.to:l.includes(S.from)?S.from:l[0]})};
+$('to').onclick=e=>{const b=e.target.closest('[data-s]');if(b)set({to:b.dataset.s})};
+$('swap').onclick=()=>set({from:S.to,to:S.from});
+$('saved').onclick=e=>{const b=e.target.closest('[data-x]');if(b)set({saved:S.saved.filter((_,i)=>i!== +b.dataset.x)})};
+$('days').onclick=e=>{const b=e.target.closest('[data-d]');if(b)set({date:b.dataset.d})};
+$('date').onchange=e=>{if(e.target.value)set({date:e.target.value});else draw()};
+$('times').onclick=e=>{const b=e.target.closest('[data-a]');if(b)set({h1:+b.dataset.a,h2:+b.dataset.b})};
+$('h1').onchange=e=>{const a=+e.target.value;set({h1:a,h2:S.h2>a?S.h2:Math.min(a+3,24)})};
+$('h2').onchange=e=>{const b=+e.target.value;set({h2:b,h1:S.h1<b?S.h1:Math.max(b-3,0)})};
+$('people').onclick=e=>{const b=e.target.closest('[data-k]');if(b)set({[b.dataset.k]:S[b.dataset.k]+ +b.dataset.n})};
+$('go').onclick=e=>{draw();if(problem()){e.preventDefault();return}
+  const c=pick(S),k=JSON.stringify(c);S.saved=[c,...S.saved.filter(o=>JSON.stringify(o)!==k)].slice(0,6);save();setTimeout(draw,300)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+
+try{clean(JSON.parse(localStorage.getItem(KEY)))}catch{}
+draw();
+}
+</script>
+</body>
+</html>
