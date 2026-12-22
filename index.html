@@ -52,6 +52,7 @@ button{cursor:pointer}
 #go{width:100%;border:0;min-height:62px;border-radius:16px;background:var(--go);color:var(--goink);font-size:22px;font-weight:900}
 #go:disabled,#four:disabled{opacity:.35;cursor:default}
 #four{width:100%;min-height:50px;margin-top:8px;border:2px solid var(--line);border-radius:16px;background:none;font-weight:700}
+#help{width:100%;min-height:44px;border:0;background:none;color:var(--soft);font-size:15px;text-decoration:underline;text-underline-offset:3px}
 #done{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--go);color:var(--goink);font-weight:900}
 #setup li{padding:4px 0}.fine{font-size:15px;margin-top:10px!important}
 #msg{font-weight:700;margin:10px 0 0}#msg:empty{display:none}
@@ -110,6 +111,7 @@ button{cursor:pointer}
     <p id="sum"></p>
     <button id="go" type="button">매진 빼고 보기</button>
     <button id="four" type="button">네 구간 화면 그대로 보기</button>
+    <button id="help" type="button">「매진 빼고 보기」 설치 방법</button>
     <p id="msg" role="status"></p>
   </section>
 </div>
@@ -290,9 +292,10 @@ function only(){
   const c=pick(S),{dir,date,h1,h2,adult,senior}=c;set({saved:addTo(S.saved,c)});
   location.href=link(c,routes(dir)[0])+'#train-finder='+encodeURIComponent(JSON.stringify({dir,date,h1,h2,adult,senior}));
 }
-$('go').onclick=()=>{if(ready())only();else{$('setup').hidden=false;$('setup').scrollIntoView({block:'start'})}};
-$('done').onclick=()=>{if(standalone){$('reopen').scrollIntoView({block:'center'});return}only()};
-if(location.hash==='#ready'){try{localStorage.setItem(READY,'1')}catch{}history.replaceState(null,'',location.pathname)}
+const setup=()=>{$('setup').hidden=false;$('setup').scrollIntoView({block:'start'})};
+$('help').onclick=setup;
+$('go').onclick=()=>ready()?only():setup();
+$('done').onclick=()=>{if(standalone){$('reopen').scrollIntoView({block:'center'});return}try{localStorage.setItem(READY,'1')}catch{}only()};
 $('again').onclick=()=>{if(shown&&!over(shown))show(shown)};
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)$('panes').children[b.dataset.t].scrollIntoView({inline:'start',block:'nearest'})};
 $('panes').addEventListener('scroll',()=>{const p=$('panes'),x=p.getBoundingClientRect().left+17;

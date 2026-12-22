@@ -175,7 +175,7 @@ function draw() {
   again.onclick = () => { const u = link(routes[0], start) + mark[0]; if (location.href === u) location.reload(); else { history.replaceState(null, '', u); location.reload(); } };
   const kids = [el('h1', { textContent: `${o.dir === 'down' ? '서울 → 대구' : '대구 → 서울'}` }),
     el('p', { className: 'cond', textContent: `${day}, ${o.h1}시~${o.h2}시, ${people}` }),
-    el('div', { className: 'bar' }, again, el('a', { href: HOME + '#ready', textContent: '조건 바꾸기', className: 'sub' }),
+    el('div', { className: 'bar' }, again, el('a', { href: HOME, textContent: '조건 바꾸기', className: 'sub' }),
       APP ? el('a', { href: APP, textContent: '앱 열기', className: 'sub' }) : '')];
   kids.push(el('p', { className: 'sum', textContent: loading
     ? `네 구간 중 ${4 - loading}곳을 확인했습니다. 10초 넘게 걸릴 수 있습니다.`
