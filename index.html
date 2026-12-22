@@ -39,7 +39,7 @@ button{cursor:pointer}
 #dirs button{min-height:72px;font-size:clamp(20px,5.6vw,26px);font-weight:900}
 .chips button{min-height:50px;border:2px solid var(--line);border-radius:14px;background:none;font-weight:700;padding:4px;line-height:1.25;word-break:keep-all}
 .chips button[aria-pressed=true]{background:var(--pick);border-color:var(--edge)}
-.chips small{display:block;font-size:13px;font-weight:500;color:var(--soft)}
+.chips small{display:block;white-space:nowrap;font-size:clamp(11px,3.2vw,13px);font-weight:500;color:var(--soft)}
 [hidden]{display:none!important}
 .row{display:flex;gap:8px;align-items:center;margin-top:8px}.row label,.row span{flex:none}
 .row input,.row select{flex:1;width:0;min-height:48px;border:2px solid var(--line);border-radius:14px;background:var(--card);padding:0 12px;font-weight:700;font-size:17px}
@@ -70,6 +70,10 @@ button{cursor:pointer}
 .pane{scroll-snap-align:start;background:#fff;color:#1a120c;border-radius:16px;overflow:hidden}
 .pane header{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 10px 10px 14px;background:var(--card);color:var(--ink)}
 .pane b{font-size:19px;font-weight:900}
+.pane header div{display:flex;gap:6px;flex:none}
+.pane a{padding:0 12px}
+.pane .app+a{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.next a{color:inherit;font-weight:700}
 .view{container-type:inline-size;height:min(72vh,680px);overflow:hidden;position:relative}
 .view iframe{--cut:300px;position:absolute;left:0;top:calc(-1*var(--cut));width:100%;height:calc(100% + var(--cut));border:0;color-scheme:light;background:#fff}
 @container(max-width:400px){.view iframe{--cut:345px}}
@@ -109,7 +113,7 @@ button{cursor:pointer}
 
 <section id="res" aria-labelledby="resTitle" hidden>
   <div class="bar"><h2 id="resTitle"></h2><button type="button" id="again">다시 조회</button></div>
-  <p class="hint">결과가 나오기까지 10초 넘게 걸릴 수 있습니다. 칸이 계속 비어 있으면 「예매하기」로 여세요.</p>
+  <p class="hint">결과가 나오기까지 10초 넘게 걸릴 수 있습니다. 칸이 계속 비어 있으면 「웹 예매」로 여세요.</p>
   <div class="tabs" id="tabs"></div>
   <div class="panes" id="panes"></div>
 </section>
@@ -125,7 +129,7 @@ button{cursor:pointer}
   <p>매진된 열차에 미리 신청해 두면, 취소표가 나올 때 코레일이 자리를 배정하고 알려 줍니다. 신청은 <b>출발 2일 전까지</b> 할 수 있습니다.</p>
   <p id="wait"></p>
   <div id="waitHow"><ol>
-    <li><b>예매하기</b>로 코레일 화면을 크게 열고, <b>예약대기</b>라고 적힌 칸을 누른 뒤 아래에 나오는 <b>예약대기신청</b>을 누릅니다. 로그인이 필요하고, 매진이라고만 적힌 열차는 신청할 수 없습니다.</li>
+    <li><b>웹 예매</b>로 코레일 화면을 크게 열고, <b>예약대기</b>라고 적힌 칸을 누른 뒤 아래에 나오는 <b>예약대기신청</b>을 누릅니다. 로그인이 필요하고, 매진이라고만 적힌 열차는 신청할 수 없습니다.</li>
     <li>알림을 받을 휴대폰 번호를 확인하고 <b>대기신청</b>을 누릅니다.</li>
     <li>자리가 배정되면 그날 오전에 카카오톡이나 문자가 옵니다. <b>그날 오후 6시까지</b> 코레일+의 <b>예약 승차권 조회·취소</b>에서 결제하세요. 결제하지 않으면 취소됩니다.</li>
   </ol>
@@ -136,7 +140,7 @@ button{cursor:pointer}
   <h2>표가 있으면</h2>
   <ol>
     <li><b id="range"></b>에 출발하는 열차 중 <b>요금이 적힌 칸</b>이 있는 구간을 찾습니다. 코레일은 시작 시각부터 뒤로 모두 보여 줍니다.</li>
-    <li>그 구간의 <b>예매하기</b>를 누르면 코레일 화면이 크게 열립니다. 열차를 고르고 <b>예매</b>를 누른 뒤 로그인해서 결제합니다.</li>
+    <li>그 구간의 <b>웹 예매</b>를 누르면 조건이 채워진 코레일 화면이 열립니다. 열차를 고르고 <b>예매</b>를 누른 뒤 로그인해서 결제합니다.<span class="mob" hidden><br><b>앱 예매</b>를 누르면 코레일+ 앱이 열립니다. 앱에는 조건이 넘어가지 않으니 역과 날짜, 시간을 다시 고르세요. 앱이 없으면 <a id="store">코레일+를 먼저 설치하세요</a>.</span></li>
     <li>결제한 승차권의 상세 화면에서 <b>전달하기</b>를 눌러 카카오톡이나 문자로 보냅니다.</li>
   </ol>
   <p>코레일이 만든 페이지가 아닙니다. 로그인이나 카드 정보를 받지 않습니다.</p>
@@ -190,6 +194,10 @@ function link(o,{from,to}){
     txtPsgFlg_1:o.adult,txtPsgFlg_2:0,txtPsgFlg_3:o.senior,txtPsgFlg_4:0,txtPsgFlg_5:0,txtPsgFlg_8:0};
   return 'https://www.korail.com/ticket/search/list?'+Object.entries(q).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 }
+// 코레일+ 앱을 여는 주소. 앱은 역이나 날짜를 받지 않는다. 컴퓨터에서는 버튼을 숨긴다.
+const UA=navigator.userAgent;
+const APP=/Android/.test(UA)?['intent://navigate#Intent;scheme=korailtalk;package=com.korail.talk;end','https://play.google.com/store/apps/details?id=com.korail.talk']
+  :/iPhone|iPad|iPod/.test(UA)||/Macintosh/.test(UA)&&navigator.maxTouchPoints>1?['korailtalk://','https://apps.apple.com/kr/app/id1000558562']:null;
 const who=o=>WHO.filter(([k])=>o[k]).map(([k,t])=>`${t} ${o[k]}명`).join(', ');
 const chip=(on,data,text,small)=>`<button type="button" aria-pressed="${on}" ${data}>${text}${small?`<small>${small}</small>`:''}</button>`;
 
@@ -244,7 +252,7 @@ function show(o){
   const rs=routes(o.dir);
   $('resTitle').innerHTML=`${DIRS[o.dir][0]}<small>${say(o.date)}, ${hour(o.h1)}~${hour(o.h2)}, ${who(o)}</small>`;
   $('tabs').innerHTML=rs.map(({from,to},i)=>`<button type="button" data-t="${i}" aria-pressed="${!i}">${from}→<br>${to}</button>`).join('');
-  $('panes').innerHTML=rs.map(t=>{const u=link(o,t).replaceAll('&','&amp;');return `<article class="pane"><header><b>${t.from} → ${t.to}</b><a href="${u}" target="_blank" rel="noopener noreferrer">예매하기</a></header>
+  $('panes').innerHTML=rs.map(t=>{const u=link(o,t).replaceAll('&','&amp;');return `<article class="pane"><header><b>${t.from} → ${t.to}</b><div>${APP?`<a class="app" href="${APP[0]}">앱 예매</a>`:''}<a href="${u}" target="_blank" rel="noopener noreferrer">웹 예매</a></div></header>
 <div class="view"><iframe src="${u}" title="${t.from}에서 ${t.to} 코레일 조회 결과"></iframe></div></article>`}).join('');
   $('panes').scrollLeft=0;$('res').hidden=false;
 }
@@ -264,6 +272,7 @@ const refresh=()=>{today=iso(new Date());if(S.date<today)S.date=iso(plus(1));dra
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 setInterval(()=>{if(iso(new Date())!==today)refresh()},20000);
 
+if(APP){document.querySelector('.mob').hidden=false;$('store').href=APP[1]}
 try{clean(JSON.parse(localStorage.getItem(KEY)))}catch{}
 draw();
 }
